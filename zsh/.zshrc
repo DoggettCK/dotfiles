@@ -60,6 +60,12 @@ setopt hist_ignore_space
 # history will ignore anything starting with a space, but zsh doesn't respect
 # $HISTORY_IGNORE, so alias commands I want to ignore to prepend a space.
 alias jrnl=" jrnl"
+alias lpass=" lpass"
+
+zshaddhistory() {
+  [[ $1 == *lpass* ]] && return 2
+  return 0
+}
 
 LOCAL_BIN_PATH=~/.local/bin
 export PATH="$LOCAL_BIN_PATH:$PATH"
