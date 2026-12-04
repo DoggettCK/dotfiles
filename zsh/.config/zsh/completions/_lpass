@@ -1,0 +1,61 @@
+#compdef lpass
+# Minimal lpass completion: subcommands, plus entry names for the commands that
+# take one. fzf-tab turns the name list into a fuzzy picker.
+
+_lpass_entries() {
+  local -a lines matches displays
+  local line flag id name
+  # --sync=no reads the local cache, so completion is instant and never prompts.
+  # awk (not a zsh assoc array) flags duplicated names, since entry names can
+  # contain characters that break zsh subscripts. Output: "<dup 0|1> <id> <name>"
+  # Folder-only entries (names ending in "/") are dropped, and the "(none)/"
+  # pseudo-folder lpass puts on ungrouped entries is stripped.
+  lines=("${(@f)$(command lpass ls --sync=no --format '%ai %aN' 2>/dev/null | awk '
+    { id = $1; name = substr($0, length($1) + 2); sub(/^\(none\)\//, "", name) }
+    name == "" || name ~ /\/$/ { next }
+    { ids[NR] = id; names[NR] = name; n[name]++ }
+    END { for (i = 1; i <= NR; i++) if (i in ids) print (n[names[i]] > 1) " " ids[i] " " names[i] }
+  ')}")
+  lines=(${lines:#})
+  (( $#lines )) || return 1
+
+  # lpass can't resolve a name shared by several entries, but accepts the id.
+  # So unique names complete as the name; duplicates complete as the id and
+  # show "name [id]" in the picker.
+  for line in $lines; do
+    flag=${line%% *}
+    line=${line#* }
+    id=${line%% *}
+    name=${line#* }
+    if [[ $flag == 1 ]]; then
+      matches+=($id)
+      displays+=("$name [id: $id]")
+    else
+      matches+=($name)
+      displays+=($name)
+    fi
+  done
+
+  # -U: the ids don't prefix-match what was typed, so skip zsh's own filtering
+  # and let fzf do the matching
+  compadd -U -J entries -X '[entries]' -d displays -a matches
+}
+
+_lpass() {
+  local -a cmds
+  cmds=(
+    login logout passwd show ls edit generate duplicate rm status sync export
+    import share mv add
+  )
+
+  if (( CURRENT == 2 )); then
+    compadd -J commands -X '[commands]' -a cmds
+    return
+  fi
+
+  case $words[2] in
+    show|edit|duplicate|rm|mv|share) _lpass_entries ;;
+  esac
+}
+
+_lpass "$@"

@@ -187,6 +187,8 @@ zinit light zsh-users/zsh-syntax-highlighting
 zinit snippet OMZP::jump
 
 # Load completions
+# Personal completions (e.g. _lpass) live alongside the zsh config
+fpath=("$HOME/.config/zsh/completions" $fpath)
 autoload -Uz compinit
 # Full compinit (with security audit) at most once a day; otherwise trust the
 # cached dump. The (N.mh+24) glob qualifier matches the dump only if it's older
