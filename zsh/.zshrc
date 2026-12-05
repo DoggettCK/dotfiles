@@ -61,6 +61,11 @@ setopt hist_ignore_space
 # $HISTORY_IGNORE, so alias commands I want to ignore to prepend a space.
 alias jrnl=" jrnl"
 alias lpass=" lpass"
+# Refill the local lpass cache (emptied by logout) without listing every entry
+alias lpsync=" lpass ls --sync=now >/dev/null"
+alias lpcu=" lpass show -cu"
+alias lpcp=" lpass show -cp"
+alias lpcurl=" lpass show -c --url"
 
 zshaddhistory() {
   [[ $1 == *lpass* ]] && return 2

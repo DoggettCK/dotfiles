@@ -4,34 +4,41 @@
 
 _lpass_entries() {
   local -a lines matches displays
-  local line flag id name
+  local line id user name
+  # Bail out early with a message when logged out, instead of letting lpass
+  # try to prompt for a password in the middle of completion. `status -q`
+  # only checks for a running agent session; it never touches the network.
+  if ! command lpass status -q </dev/null &>/dev/null; then
+    _message 'lpass: not logged in (run: lpass login <username>)'
+    return 1
+  fi
   # --sync=no reads the local cache, so completion is instant and never prompts.
-  # awk (not a zsh assoc array) flags duplicated names, since entry names can
-  # contain characters that break zsh subscripts. Output: "<dup 0|1> <id> <name>"
+  # Tab-separated (ids never contain tabs, names/usernames rarely do): id, user, name.
   # Folder-only entries (names ending in "/") are dropped, and the "(none)/"
   # pseudo-folder lpass puts on ungrouped entries is stripped.
-  lines=("${(@f)$(command lpass ls --sync=no --format '%ai %aN' 2>/dev/null | awk '
-    { id = $1; name = substr($0, length($1) + 2); sub(/^\(none\)\//, "", name) }
+  lines=("${(@f)$(command lpass ls --sync=no --format $'%ai\t%au\t%aN' 2>/dev/null | awk -F'\t' '
+    { name = $3; sub(/^\(none\)\//, "", name) }
     name == "" || name ~ /\/$/ { next }
-    { ids[NR] = id; names[NR] = name; n[name]++ }
-    END { for (i = 1; i <= NR; i++) if (i in ids) print (n[names[i]] > 1) " " ids[i] " " names[i] }
+    { print $1 "\t" $2 "\t" name }
   ')}")
   lines=(${lines:#})
-  (( $#lines )) || return 1
+  if (( ! $#lines )); then
+    # Logging out wipes the local cache and login doesn't always refill it
+    _message 'lpass: no cached entries (run: lpsync)'
+    return 1
+  fi
 
-  # lpass can't resolve a name shared by several entries, but accepts the id.
-  # So unique names complete as the name; duplicates complete as the id and
-  # show "name [id]" in the picker.
+  # Always complete the id (lpass can't resolve names shared by several
+  # entries, but always accepts the id); the picker shows "name [username]".
   for line in $lines; do
-    flag=${line%% *}
-    line=${line#* }
-    id=${line%% *}
-    name=${line#* }
-    if [[ $flag == 1 ]]; then
-      matches+=($id)
-      displays+=("$name [id: $id]")
+    id=${line%%$'\t'*}
+    line=${line#*$'\t'}
+    user=${line%%$'\t'*}
+    name=${line#*$'\t'}
+    matches+=($id)
+    if [[ -n $user ]]; then
+      displays+=("$name [$user]")
     else
-      matches+=($name)
       displays+=($name)
     fi
   done
